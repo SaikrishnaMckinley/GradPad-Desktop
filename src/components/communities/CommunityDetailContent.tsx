@@ -164,17 +164,6 @@ export function CommunityDetailContent({
             />
           </div>
           <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 md:gap-3">
-            {isMember ? (
-              <Link
-                href={`/communities/${community.slug}/reservations`}
-                className={cn(
-                  buttonVariants(),
-                  "h-9 w-full text-xs md:h-11 md:text-sm",
-                )}
-              >
-                Book a workspace
-              </Link>
-            ) : null}
             {isMember || canManage ? (
               <Link
                 href={`/communities/${community.id}/donate`}

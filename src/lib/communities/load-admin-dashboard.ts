@@ -23,6 +23,8 @@ import {
   getCommunityMembers,
   getPendingMembers,
 } from "@/lib/communities/queries";
+import { fetchManageBookingsRaw } from "@/lib/api/bookings-manage";
+import { mapManageBookingList } from "@/lib/bookings/admin-map";
 import { communityAdminCacheTag } from "@/lib/communities/cache-tags";
 import { isCommunityPaymentOwner } from "@/lib/communities/payment-owner";
 import { canManageCommunity } from "@/lib/communities/permissions";
@@ -47,6 +49,7 @@ export type CommunityAdminDashboardData = {
   payoutStatus: CommunityPayoutStatus | null;
   payoutAccountLabel: string | null;
   isPaymentOwner: boolean;
+  workspaceBookingPending: number;
 };
 
 function payoutAccountLabel(
@@ -117,9 +120,20 @@ async function loadCommunityAdminPayload(
       : null;
   const members = mergeAndEnrichCommunityMembers(rawMembers, detail);
 
+  let workspaceBookingPending = 0;
+  try {
+    const bookingsRes = await fetchManageBookingsRaw(communityId, { status: "pending" });
+    if (bookingsRes.ok) {
+      workspaceBookingPending = mapManageBookingList(bookingsRes.data).status_summary.pending;
+    }
+  } catch {
+    workspaceBookingPending = 0;
+  }
+
   return {
     pending,
     members,
+    workspaceBookingPending,
     donationSettings: settings,
     donationFunds: manage.funds,
     donationTotalRaised: manage.summary.total_raised,

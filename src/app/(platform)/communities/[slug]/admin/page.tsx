@@ -30,7 +30,12 @@ export default async function CommunityAdminPage({ params, searchParams }: Props
   }
 
   const initialTab =
-    tab === "requests" || tab === "members" || tab === "donations" || tab === "bank"
+    tab === "requests" ||
+    tab === "bookings" ||
+    tab === "workspaces" ||
+    tab === "members" ||
+    tab === "donations" ||
+    tab === "bank"
       ? tab
       : null;
 

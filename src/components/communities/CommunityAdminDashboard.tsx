@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CommunityAdminBankTab } from "@/components/communities/CommunityAdminBankTab";
+import { CommunityAdminBookingRequestsTab } from "@/components/communities/CommunityAdminBookingRequestsTab";
+import { CommunityAdminWorkspacesTab } from "@/components/communities/CommunityAdminWorkspacesTab";
 import { DonationAdminFunds } from "@/components/donations/DonationAdminFunds";
 import { DonationSettingsToggle } from "@/components/donations/DonationSettingsToggle";
 import { ProfileAvatarLink } from "@/components/profile/ProfileAvatarLink";
@@ -33,7 +35,13 @@ import type {
 } from "@/types/community";
 import { cn } from "@/lib/utils/cn";
 
-type TabId = "requests" | "members" | "donations" | "bank";
+type TabId =
+  | "requests"
+  | "bookings"
+  | "workspaces"
+  | "members"
+  | "donations"
+  | "bank";
 
 const ASSIGNABLE: MembershipRole[] = ["admin", "member"];
 
@@ -42,14 +50,26 @@ type Props = CommunityAdminDashboardData & {
 };
 
 function parseTab(value: string | null | undefined): TabId | null {
-  if (value === "requests" || value === "members" || value === "donations" || value === "bank") {
+  if (
+    value === "requests" ||
+    value === "bookings" ||
+    value === "workspaces" ||
+    value === "members" ||
+    value === "donations" ||
+    value === "bank"
+  ) {
     return value;
   }
   return null;
 }
 
 export function CommunityAdminDashboard(props: Props) {
-  const defaultTab: TabId = props.pending.length > 0 ? "requests" : "members";
+  const defaultTab: TabId =
+    props.workspaceBookingPending > 0
+      ? "bookings"
+      : props.pending.length > 0
+        ? "requests"
+        : "members";
   const [activeTab, setActiveTab] = useState<TabId>(
     () => parseTab(props.initialTab) ?? defaultTab,
   );
@@ -69,14 +89,20 @@ export function CommunityAdminDashboard(props: Props) {
       [
         {
           id: "requests" as const,
-          label: "Requests",
+          label: "Join requests",
           count: props.pending.length,
         },
+        {
+          id: "bookings" as const,
+          label: "Workspace bookings",
+          count: props.workspaceBookingPending,
+        },
+        { id: "workspaces" as const, label: "Workspaces", count: null },
         { id: "members" as const, label: "Active members", count: props.members.length },
         { id: "donations" as const, label: "Donation funds", count: null },
         { id: "bank" as const, label: "Bank account", count: null },
       ] satisfies { id: TabId; label: string; count: number | null }[],
-    [props.pending.length, props.members.length],
+    [props.pending.length, props.workspaceBookingPending, props.members.length],
   );
 
   return (
@@ -153,6 +179,12 @@ export function CommunityAdminDashboard(props: Props) {
             communityId={props.communityId}
             initialPending={props.pending}
           />
+        </div>
+        <div className={activeTab === "bookings" ? undefined : "hidden"} aria-hidden={activeTab !== "bookings"}>
+          <CommunityAdminBookingRequestsTab slug={props.slug} />
+        </div>
+        <div className={activeTab === "workspaces" ? undefined : "hidden"} aria-hidden={activeTab !== "workspaces"}>
+          <CommunityAdminWorkspacesTab slug={props.slug} />
         </div>
         <div className={activeTab === "members" ? undefined : "hidden"} aria-hidden={activeTab !== "members"}>
           <AdminMembersTab
