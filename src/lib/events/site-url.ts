@@ -1,7 +1,7 @@
+import { SITE_URL } from "@/lib/api/config";
+
 export function siteOrigin(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (raw) return raw.replace(/\/$/, "");
-  return "http://localhost:3000";
+  return SITE_URL;
 }
 
 export function eventCreateReturnPath(communityId: string, payoutSetup?: string) {

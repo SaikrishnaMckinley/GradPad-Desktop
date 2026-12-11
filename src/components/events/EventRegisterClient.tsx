@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { GradPadBlueHero } from "@/components/ui/GradPadBlueHero";
 import { Input } from "@/components/ui/input";
 import { EventRegisterDonationSection } from "@/components/events/EventRegisterDonationSection";
-import { quoteEventRegistrationPrice, startEventCheckout } from "@/lib/events/actions";
+import { quoteEventRegistrationPrice } from "@/lib/events/actions";
+import { buildEventDonationPayload } from "@/lib/events/event-donation";
 import {
   type DonationSelection,
   type EventRegistrationDonationContext,
@@ -48,10 +49,8 @@ export function EventRegisterClient({
   viewerEmail,
   donationContext,
 }: Props) {
-  const [state, formAction, pending] = useActionState(
-    startEventCheckout.bind(null, event.id),
-    null,
-  );
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
   const paidTickets = event.tickets.filter((t) => !t.isFree && t.cost > 0);
   const tickets = paidTickets.length > 0 ? paidTickets : event.tickets;
   const [ticketId, setTicketId] = useState(tickets[0]?.id ?? "");
@@ -75,10 +74,6 @@ export function EventRegisterClient({
     donation.amount > 0
       ? validateDonationAmount(donation.amount, donationContext.settings)
       : null;
-
-  useEffect(() => {
-    if (state?.error) toast.error(state.error);
-  }, [state]);
 
   const donationCoverAddon = useMemo(() => {
     if (donation.amount <= 0 || !donation.coverFees) return 0;
@@ -153,20 +148,69 @@ export function EventRegisterClient({
   const donationFeeLine = display?.donationFeeCoverage ?? 0;
   const total = display?.total ?? 0;
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setCheckoutError(null);
+
     if (plusOne && !plusOneName.trim()) {
-      e.preventDefault();
       toast.error("Plus-one guest full name is required.");
       return;
     }
     if (plusOne && !plusOneEmail.trim()) {
-      e.preventDefault();
       toast.error("Plus-one guest email is required.");
       return;
     }
     if (donationError) {
-      e.preventDefault();
       toast.error(donationError);
+      return;
+    }
+    if (!ticketId) return;
+
+    setPending(true);
+    try {
+      const body: Record<string, unknown> = {
+        ticket_id: ticketId,
+        ticket_quantity: 1,
+        has_plus_one: plusOne,
+        registration_answers: {},
+        frontend_base: window.location.origin,
+      };
+      if (plusOne) {
+        body.plus_one_name = plusOneName;
+        body.plus_one_email = plusOneEmail;
+        body.plus_one_guest = { full_name: plusOneName, email: plusOneEmail };
+      }
+      if (coupon.trim()) body.coupon_code = coupon.trim().toUpperCase();
+      if (donation.amount > 0) {
+        Object.assign(
+          body,
+          buildEventDonationPayload({
+            amount: donation.amount,
+            isCustom: donation.isCustom,
+            coverFees: donation.coverFees,
+            isAnonymous: donation.isAnonymous,
+            message: donation.message,
+            fundId: donation.fundId ?? selectedFundId,
+          }),
+        );
+      }
+
+      const res = await fetch(`/api/events/${event.id}/payment-link`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json()) as { payment_url?: string; error?: string };
+      if (!res.ok || !data.payment_url) {
+        throw new Error(data.error || "Could not start checkout.");
+      }
+      window.location.href = data.payment_url;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not start checkout.";
+      setCheckoutError(message);
+      toast.error(message);
+      setPending(false);
     }
   };
 
@@ -312,27 +356,12 @@ export function EventRegisterClient({
             </div>
           </div>
 
-          <form action={formAction} className="space-y-3 px-4 pb-4 pt-4 md:space-y-4 md:px-6 md:pb-6 md:pt-5" onSubmit={handleSubmit}>
+          <form className="space-y-3 px-4 pb-4 pt-4 md:space-y-4 md:px-6 md:pb-6 md:pt-5" onSubmit={(e) => void handleSubmit(e)}>
             <Input
               placeholder="Promo code"
               className="border-primary-border/60 focus-visible:ring-primary/40"
               value={coupon}
               onChange={(e) => setCoupon(e.target.value.toUpperCase())}
-            />
-            <input type="hidden" name="ticketId" value={ticketId} />
-            <input type="hidden" name="hasPlusOne" value={String(plusOne)} />
-            <input type="hidden" name="plusOneName" value={plusOneName} />
-            <input type="hidden" name="plusOneEmail" value={plusOneEmail} />
-            <input type="hidden" name="couponCode" value={coupon} />
-            <input type="hidden" name="donationAmount" value={String(donation.amount)} />
-            <input type="hidden" name="donationCoverFees" value={String(donation.coverFees)} />
-            <input type="hidden" name="donationIsCustom" value={String(donation.isCustom)} />
-            <input type="hidden" name="donationIsAnonymous" value={String(donation.isAnonymous)} />
-            <input type="hidden" name="donationMessage" value={donation.message} />
-            <input
-              type="hidden"
-              name="donationFundId"
-              value={donation.fundId ?? selectedFundId ?? ""}
             />
             <Button
               type="submit"
@@ -341,6 +370,9 @@ export function EventRegisterClient({
             >
               {pending ? "Redirecting to Stripe…" : "Pay with Stripe"}
             </Button>
+            {checkoutError ? (
+              <p className="text-center text-xs text-destructive">{checkoutError}</p>
+            ) : null}
           </form>
 
           <p className="px-4 pb-4 text-[11px] leading-relaxed text-muted-foreground md:px-6 md:pb-6 md:text-xs">

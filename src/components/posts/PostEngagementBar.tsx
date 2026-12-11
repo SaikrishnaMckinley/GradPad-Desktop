@@ -14,6 +14,7 @@ import {
   sharePost,
   togglePostLike,
 } from "@/lib/posts/interactions";
+import { gradpadWebShareOrigin } from "@/lib/events/gradpad-web-links";
 import { notifyHomeFeedInvalidate } from "@/lib/posts/home-feed-cache";
 import {
   forgetOwnComment,
@@ -168,7 +169,7 @@ export function PostEngagementBar({
   }
 
   function runShare() {
-    const shareUrl = `https://gradpad.io/home/${postId}/share`;
+    const shareUrl = `${gradpadWebShareOrigin()}/home/${postId}/share`;
     void (async () => {
       if (typeof navigator !== "undefined" && navigator.share) {
         try {

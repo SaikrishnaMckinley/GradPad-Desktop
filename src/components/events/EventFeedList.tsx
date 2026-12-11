@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
+import { EventCommunityBreadcrumb } from "@/components/events/EventCommunityBreadcrumb";
 import { formatEventFeedLabels } from "@/lib/events/format-event-datetime";
 
 import { cn } from "@/lib/utils/cn";
@@ -114,13 +115,19 @@ function EventThumb({ event }: { event: EventListItem }) {
 type Props = {
   events: EventListItem[];
   emptyMessage?: string;
+  sectionTitle?: string;
+  /** When false, omit the empty-state card (used for optional past-events section). */
+  showEmptyState?: boolean;
 };
 
 export function EventFeedList({
   events,
   emptyMessage = "No upcoming events yet. Join communities or create an event to see it here.",
+  sectionTitle,
+  showEmptyState = true,
 }: Props) {
   if (events.length === 0) {
+    if (!showEmptyState) return null;
     return (
       <Card className="p-8 text-center shadow-card">
         <p className="text-sm text-muted-foreground">{emptyMessage}</p>
@@ -130,6 +137,9 @@ export function EventFeedList({
 
   return (
     <div className="space-y-3 md:space-y-5">
+      {sectionTitle ? (
+        <h2 className="text-sm font-semibold text-foreground md:text-base">{sectionTitle}</h2>
+      ) : null}
       {events.map((event) => {
         const { timeLabel, dayLabel } = formatEventFeedLabels(event.startAt);
         const priceRow = ticketPriceLine(event);
@@ -157,9 +167,10 @@ export function EventFeedList({
                 </div>
                 <EventThumb event={event} />
                 <div className="flex min-w-0 flex-1 flex-col px-3 pb-3 pt-3 md:px-0 md:pb-0 md:pt-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-primary md:text-xs">
-                    {event.communityName}
-                  </p>
+                  <EventCommunityBreadcrumb
+                    communityName={event.communityName}
+                    communityId={event.communityId}
+                  />
                   <h2 className="mt-0.5 text-base font-semibold leading-snug text-foreground md:mt-1 md:text-lg">
                     <Link href={`/events/${event.id}`} prefetch className="hover:text-primary">
                       {event.title}

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   EVENTS_INVALIDATE_EVENT,
   invalidateEventsCache,
@@ -11,8 +12,11 @@ import { EventCalendarDemo } from "@/components/events/EventCalendarDemo";
 import { EventCalendarView } from "@/components/events/EventCalendarView";
 import { EventFeedDemo } from "@/components/events/EventFeedDemo";
 import { EventFeedList } from "@/components/events/EventFeedList";
+import { EventsFeedTimingToggle } from "@/components/events/EventsFeedTimingToggle";
 import { EventsViewToggle } from "@/components/events/EventsViewToggle";
+import { useShellData } from "@/components/layout/ShellDataProvider";
 import { buttonVariants } from "@/components/ui/button";
+import { resolveEventCommunityLabel } from "@/lib/events/event-community";
 import { cn } from "@/lib/utils/cn";
 import { buildEventsRailPreview } from "@/lib/events/events-rail-preview";
 import type { EventListItem } from "@/types/events";
@@ -23,23 +27,52 @@ type Props = {
 };
 
 export function EventsPageClient({ stagingApi, initialEvents }: Props) {
+  const router = useRouter();
   const [view, setView] = useState<"feed" | "calendar">("feed");
+  const [feedTiming, setFeedTiming] = useState<"upcoming" | "past">("upcoming");
+  const { communityContext, shellUser, hydrated } = useShellData();
+  const prevViewerId = useRef<string | undefined>(shellUser.id);
 
-  const upcomingEvents = useMemo(() => {
-    if (!stagingApi) return [];
-    const now = Date.now() - 86_400_000;
-    return initialEvents.filter((e) => new Date(e.startAt).getTime() >= now);
-  }, [initialEvents, stagingApi]);
+  const resolvedEvents = useMemo(() => {
+    if (!stagingApi) return initialEvents;
+    const { memberships } = communityContext;
+    return initialEvents.map((e) => ({
+      ...e,
+      communityName: resolveEventCommunityLabel(e.communityId, e.communityName, memberships),
+    }));
+  }, [initialEvents, stagingApi, communityContext.memberships]);
+
+  const { upcomingEvents, pastEvents } = useMemo(() => {
+    if (!stagingApi) return { upcomingEvents: [], pastEvents: [] };
+    const now = Date.now();
+    const upcoming = resolvedEvents
+      .filter((e) => new Date(e.startAt).getTime() >= now)
+      .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+    const past = resolvedEvents
+      .filter((e) => new Date(e.startAt).getTime() < now)
+      .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
+    return { upcomingEvents: upcoming, pastEvents: past };
+  }, [resolvedEvents, stagingApi]);
 
   const railPreview = useMemo(
-    () => buildEventsRailPreview(initialEvents, 3),
-    [initialEvents],
+    () => buildEventsRailPreview(resolvedEvents, 3),
+    [resolvedEvents],
   );
 
   useEffect(() => {
-    if (!stagingApi) return;
-    writeEventsListCache(initialEvents, railPreview);
-  }, [stagingApi, initialEvents, railPreview]);
+    if (!stagingApi || !shellUser.id) return;
+    writeEventsListCache(shellUser.id, resolvedEvents, railPreview);
+  }, [stagingApi, resolvedEvents, railPreview, shellUser.id]);
+
+  useEffect(() => {
+    if (!stagingApi || !hydrated || !shellUser.id) return;
+    const prev = prevViewerId.current;
+    if (prev && prev !== shellUser.id) {
+      invalidateEventsCache();
+      router.refresh();
+    }
+    prevViewerId.current = shellUser.id;
+  }, [stagingApi, hydrated, router, shellUser.id]);
 
   useEffect(() => {
     const onInvalidate = (event: Event) => {
@@ -50,14 +83,23 @@ export function EventsPageClient({ stagingApi, initialEvents }: Props) {
     return () => window.removeEventListener(EVENTS_INVALIDATE_EVENT, onInvalidate);
   }, []);
 
+  const feedEvents = feedTiming === "upcoming" ? upcomingEvents : pastEvents;
+  const feedEmptyMessage =
+    feedTiming === "upcoming"
+      ? "No upcoming events yet. Join communities or create an event to see it here."
+      : "No past events yet.";
+
   const feedContent = stagingApi ? (
-    <EventFeedList events={upcomingEvents} />
+    <>
+      <EventsFeedTimingToggle timing={feedTiming} onChange={setFeedTiming} />
+      <EventFeedList events={feedEvents} emptyMessage={feedEmptyMessage} />
+    </>
   ) : (
     <EventFeedDemo />
   );
 
   const calendarContent = stagingApi ? (
-    <EventCalendarView events={initialEvents} />
+    <EventCalendarView events={resolvedEvents} />
   ) : (
     <EventCalendarDemo />
   );

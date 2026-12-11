@@ -20,6 +20,18 @@ export async function fetchPostsByChannelRaw(channelId: string, limit = 50) {
   );
 }
 
+export async function fetchPostsByEventRaw(
+  eventId: string,
+  limit = 50,
+  options?: { cacheable?: boolean },
+) {
+  return serverFetchJson<unknown>(
+    `posts/?event=${encodeURIComponent(eventId)}&limit=${limit}&page_size=${limit}`,
+    {},
+    { cacheable: options?.cacheable ?? false },
+  );
+}
+
 export async function stagingCreatePostRaw(form: FormData) {
   return serverFetchForm<unknown>("posts/", "POST", form);
 }

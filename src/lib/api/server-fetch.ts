@@ -1,6 +1,6 @@
 import "server-only";
 
-import { API_BASE_URL } from "@/lib/api/config";
+import { API_BASE_URL, SITE_URL } from "@/lib/api/config";
 import {
   clearSessionTokens,
   getSessionTokens,
@@ -53,6 +53,8 @@ async function authorizedFetch(
     ...init,
     headers: {
       Accept: JSON_ACCEPT,
+      Origin: SITE_URL,
+      "X-Gradpad-Frontend": SITE_URL,
       ...(init.body && !(init.body instanceof FormData)
         ? { "Content-Type": "application/json" }
         : {}),

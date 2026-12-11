@@ -41,10 +41,10 @@ export function PageContainer({
         )}
       >
         <div className={cn("min-h-0 flex-1", scrollColumnClass)}>
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-8">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start xl:gap-8">
             <div className="min-w-0">{children}</div>
             {rightRail ? (
-              <aside className="hidden min-h-full min-w-0 xl:block">
+              <aside className="hidden min-w-0 xl:block xl:self-start">
                 <StickyScrollRail>{rightRail}</StickyScrollRail>
               </aside>
             ) : null}
@@ -59,7 +59,7 @@ export function PageContainer({
       className={cn(
         "mx-auto w-full max-w-[1440px] px-2 py-3 md:px-6 md:py-6 lg:px-8",
         withRightRail &&
-          "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-8",
+          "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start xl:gap-8",
         mainColumnScroll &&
           withRightRail &&
           "xl:grid-rows-[minmax(0,1fr)] xl:h-full xl:min-h-0 xl:overflow-hidden xl:py-6",
@@ -72,7 +72,7 @@ export function PageContainer({
         {children}
       </div>
       {withRightRail && rightRail ? (
-        <aside className="hidden min-h-0 min-w-0 xl:block xl:overflow-hidden">
+        <aside className="hidden min-w-0 xl:block xl:self-start xl:overflow-hidden">
           <div className={cn("w-full", mainColumnScroll && "xl:sticky xl:top-0")}>
             {rightRail}
           </div>

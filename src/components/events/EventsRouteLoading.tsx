@@ -21,7 +21,8 @@ function eventIdFromPath(pathname: string): string | null {
 }
 
 function EventsListFallback() {
-  const cached = readEventsListCache();
+  const { shellUser } = useShellData();
+  const cached = readEventsListCache(shellUser.id);
   if (cached) {
     return (
       <PageContainer
@@ -47,13 +48,17 @@ function EventsListFallback() {
 
 function EventDetailFallback({ eventId }: { eventId: string }) {
   const { shellUser } = useShellData();
-  const cached = resolveEventDetailFallback(eventId);
-  if (cached) {
+  const viewerUserId = shellUser.id ?? "";
+  const cached =
+    viewerUserId.length > 0 ? resolveEventDetailFallback(eventId, viewerUserId) : null;
+  if (cached && viewerUserId) {
     return (
       <PageContainer>
         <EventDetailClient
+          key={`${eventId}-${viewerUserId}-fallback`}
           event={cached}
           attendees={[]}
+          viewerUserId={viewerUserId}
           viewerName={shellUser.fullName}
           viewerEmail=""
         />

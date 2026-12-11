@@ -24,6 +24,7 @@ import {
   getPendingMembers,
 } from "@/lib/communities/queries";
 import { communityAdminCacheTag } from "@/lib/communities/cache-tags";
+import { isCommunityPaymentOwner } from "@/lib/communities/payment-owner";
 import { canManageCommunity } from "@/lib/communities/permissions";
 import type {
   CommunityJoinRequestRow,
@@ -68,6 +69,7 @@ async function loadCommunityAdminPayload(
   slug: string,
   communityName: string,
   actorRole: MembershipRole,
+  userId: string,
 ): Promise<Omit<CommunityAdminDashboardData, "communityId" | "slug" | "communityName" | "actorRole">> {
   "use cache: private";
   cacheLife("minutes");
@@ -124,7 +126,9 @@ async function loadCommunityAdminPayload(
     payoutReady: payout.ready,
     payoutStatus,
     payoutAccountLabel: payoutAccountLabel(payoutStatus, accounts),
-    isPaymentOwner: accounts.isPaymentOwner,
+    isPaymentOwner:
+      payoutStatus?.is_payment_owner === true ||
+      isCommunityPaymentOwner(detail, userId),
   };
 }
 
@@ -142,6 +146,7 @@ export async function loadCommunityAdminDashboard(
     community.slug,
     community.name,
     community.membershipRole,
+    userId,
   );
 
   return {

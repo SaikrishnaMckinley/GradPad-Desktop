@@ -171,10 +171,12 @@ export async function startCommunityDonationAction(
   const communityId = await resolveCommunityId(routeKey);
   if (!communityId) return { error: "Community not found." };
 
+  const { siteOrigin } = await import("@/lib/events/site-url");
   const result = await createCommunityDonationRaw({
     community_id: communityId,
     fund_id: payload.fundId,
     amount: payload.amount,
+    frontend_base: siteOrigin(),
     is_recurring: payload.isRecurring,
     frequency: payload.isRecurring ? payload.frequency : "one_time",
     cover_fees: payload.coverFees,

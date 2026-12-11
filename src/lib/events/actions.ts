@@ -25,8 +25,10 @@ import {
 } from "@/lib/api/events";
 import { requireActiveCommunityMember } from "@/lib/communities/membership-guard";
 import { readStagingActionError } from "@/lib/api/server-fetch";
+import { getSessionProfile } from "@/lib/auth/get-session-profile";
 import { getSessionTokens } from "@/lib/auth/session-cookies";
 import { usesStagingApi } from "@/lib/demo-mode";
+import { buildEventPaymentSuccessRedirectUrl } from "@/lib/events/payment-success-url";
 import { eventCreateReturnPath, siteOrigin } from "@/lib/events/site-url";
 import { isUuid } from "@/lib/utils/uuid";
 import {
@@ -101,7 +103,10 @@ export async function loadPayoutAccounts(
   const blocked = requireStaging();
   if (blocked) return { ...blocked, accounts: [], apiError: blocked.error ?? null, hasCommunityAccount: false, allowPersonalPayoutAccounts: false, isPaymentOwner: false };
 
-  const result = await fetchAvailablePayoutAccountsRaw(communityId);
+  const [result, statusResult] = await Promise.all([
+    fetchAvailablePayoutAccountsRaw(communityId),
+    fetchCommunityPayoutStatusRaw(communityId),
+  ]);
   if (!result.ok || !result.data) {
     return {
       accounts: [],
@@ -112,7 +117,12 @@ export async function loadPayoutAccounts(
       error: readStagingActionError(result) ?? undefined,
     };
   }
-  return buildPayoutLoadResult(result.data as Record<string, unknown>);
+  const load = buildPayoutLoadResult(result.data as Record<string, unknown>);
+  if (statusResult.ok && statusResult.data && typeof statusResult.data === "object") {
+    const status = parseCommunityPayoutStatus(statusResult.data as Record<string, unknown>);
+    if (status.is_payment_owner) load.isPaymentOwner = true;
+  }
+  return load;
 }
 
 export async function startCommunityStripeConnect(
@@ -126,8 +136,10 @@ export async function startCommunityStripeConnect(
   const origin = siteOrigin();
   const withQuery = (path: string, key: string, value: string) =>
     path.includes("?") ? `${path}&${key}=${value}` : `${path}?${key}=${value}`;
-  const returnUrl = `${origin}${withQuery(returnPath, "payout_setup", "success")}`;
-  const refreshUrl = `${origin}${withQuery(returnPath, "payout_setup", "refresh")}`;
+  const stripeReturn = `${origin}/stripe/payment-success?payout_setup=success&community=${encodeURIComponent(communityId)}`;
+  const stripeRefresh = `${origin}/stripe/refresh?payout_setup=refresh&community=${encodeURIComponent(communityId)}`;
+  const returnUrl = stripeReturn;
+  const refreshUrl = stripeRefresh;
   void slug;
 
   const statusResult = await fetchCommunityPayoutStatusRaw(communityId);
@@ -584,6 +596,11 @@ export async function startEventCheckout(
   const blocked = requireStaging();
   if (blocked) return blocked;
 
+  const session = await getSessionProfile();
+  if (!session?.id) {
+    return { error: "Sign in to complete checkout." };
+  }
+
   const ticketId = formData.get("ticketId");
   const hasPlusOne = formData.get("hasPlusOne") === "true";
   const plusOneName =
@@ -620,6 +637,8 @@ export async function startEventCheckout(
     ticket_quantity: 1,
     has_plus_one: hasPlusOne,
     registration_answers: {},
+    frontend_base: siteOrigin(),
+    success_redirect_url: buildEventPaymentSuccessRedirectUrl(eventId, session.id),
   };
 
   if (hasPlusOne) {

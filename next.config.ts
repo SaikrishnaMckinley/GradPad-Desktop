@@ -35,6 +35,16 @@ const nextConfig: NextConfig = {
         hostname: "app.gradpad.io",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "dev-app.gradpad.io",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "development.gradpad.io",
+        pathname: "/**",
+      },
     ],
   },
   cacheComponents: true,

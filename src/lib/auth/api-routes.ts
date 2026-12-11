@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import {
   extractAuthTokens,
   parseStagingError,
   stagingRequest,
 } from "@/lib/api/staging-request";
+import { EVENTS_LIST_CACHE_TAG } from "@/lib/events/cache-tags";
 import { setSessionTokens, clearSessionTokens, getSessionTokens } from "@/lib/auth/session-cookies";
 
 export async function handleAuthLogin(body: { email?: string; password?: string }) {
@@ -33,6 +35,7 @@ export async function handleAuthLogin(body: { email?: string; password?: string 
   }
 
   await setSessionTokens(access, refresh);
+  revalidateTag(EVENTS_LIST_CACHE_TAG, "minutes");
 
   return NextResponse.json({
     ok: true,
@@ -55,6 +58,7 @@ export async function handleAuthLogout() {
     }
   }
   await clearSessionTokens();
+  revalidateTag(EVENTS_LIST_CACHE_TAG, "minutes");
   return NextResponse.json({ ok: true });
 }
 

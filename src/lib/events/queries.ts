@@ -4,7 +4,10 @@ import { cacheLife, cacheTag } from "next/cache";
 import { fetchEventAttendeesRaw, fetchEventDetailRaw, fetchJoinedEventsRaw } from "@/lib/api/events";
 import { fetchPublicEventAttendeesRaw } from "@/lib/api/public-events";
 import { unwrapList } from "@/lib/api/parse-list";
+import { getApiSessionProfile } from "@/lib/auth/get-api-session-profile";
+import { getShellCommunityContext } from "@/lib/communities/shell-data";
 import { isDemoStaticUi } from "@/lib/demo-mode";
+import { enrichEventListItems } from "@/lib/events/enrich-event-community";
 import {
   EVENTS_LIST_CACHE_TAG,
   eventDetailCacheTag,
@@ -31,7 +34,11 @@ export async function getJoinedEvents(): Promise<EventListItem[]> {
     .map(mapEventRow)
     .filter((e): e is EventListItem => e != null);
 
-  return sortEventsByStart(mapped);
+  const sorted = sortEventsByStart(mapped);
+  const profile = await getApiSessionProfile();
+  if (!profile) return sorted;
+  const { memberships } = await getShellCommunityContext(profile.id);
+  return enrichEventListItems(sorted, memberships);
 }
 
 export async function getEventDetail(eventId: string) {
@@ -42,6 +49,14 @@ export async function getEventDetail(eventId: string) {
 
   if (isDemoStaticUi()) return null;
   const result = await fetchEventDetailRaw(eventId, { cacheable: true });
+  if (!result.ok || !result.data) return null;
+  return mapEventDetail(result.data);
+}
+
+/** After checkout — bypass cache so `is_attendee` and roster update immediately. */
+export async function getEventDetailFresh(eventId: string) {
+  if (isDemoStaticUi()) return null;
+  const result = await fetchEventDetailRaw(eventId, { cacheable: false });
   if (!result.ok || !result.data) return null;
   return mapEventDetail(result.data);
 }

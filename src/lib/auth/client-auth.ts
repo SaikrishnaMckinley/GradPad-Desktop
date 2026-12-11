@@ -44,6 +44,8 @@ export async function signInWithEmail(input: { email: string; password: string }
   }
 
   applySessionFromResponse(result.data);
+  const { clearClientAuthCaches } = await import("@/lib/auth/clear-client-auth-caches");
+  clearClientAuthCaches();
   return { success: true as const };
 }
 
@@ -85,6 +87,8 @@ export async function verifySignupOtp(input: { email: string; otp: string }) {
   }
 
   applySessionFromResponse(result.data);
+  const { clearClientAuthCaches } = await import("@/lib/auth/clear-client-auth-caches");
+  clearClientAuthCaches();
   return { success: true as const };
 }
 
@@ -118,6 +122,8 @@ export async function signOutClient() {
     /* ignore */
   }
   clearTokens();
+  const { clearClientAuthCaches } = await import("@/lib/auth/clear-client-auth-caches");
+  clearClientAuthCaches();
 }
 
 export async function requestPasswordResetEmail(email: string) {

@@ -49,6 +49,10 @@ export function CommunityAdminBankTab({
   }, [communityId]);
 
   useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
+
+  useEffect(() => {
     if (typeof window === "undefined") return;
     const setup = new URLSearchParams(window.location.search).get("payout_setup");
     if (setup === "success") {
@@ -57,6 +61,11 @@ export function CommunityAdminBankTab({
     }
     if (setup === "cancel") toast.message("Stripe setup was cancelled.");
   }, [refreshStatus]);
+
+  const canConnectBank =
+    status?.is_payment_owner === false
+      ? false
+      : initialPaymentOwner || status?.is_payment_owner === true;
 
   async function connect() {
     setConnecting(true);
@@ -110,7 +119,7 @@ export function CommunityAdminBankTab({
         <p className="mt-4 text-sm text-muted-foreground">{status.message}</p>
       ) : null}
 
-      {!initialPaymentOwner ? (
+      {!canConnectBank ? (
         <p className="mt-4 rounded-lg border border-border bg-page-secondary/50 px-3 py-2 text-sm text-muted-foreground">
           Only the community payment owner can connect or update the bank account.
         </p>

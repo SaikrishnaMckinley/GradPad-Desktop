@@ -1,8 +1,13 @@
+import { GRADPAD_WEB_URL } from "@/lib/api/config";
+
 /** Full web app URLs for flows not yet ported to desktop (manage / edit). */
 export function gradpadWebOrigin(): string {
-  const raw = process.env.NEXT_PUBLIC_GRADPAD_WEB_URL?.trim();
-  if (raw) return raw.replace(/\/$/, "");
-  return "https://app.gradpad.io";
+  return GRADPAD_WEB_URL;
+}
+
+/** Public post share links (staging web until desktop has share routes). */
+export function gradpadWebShareOrigin(): string {
+  return GRADPAD_WEB_URL;
 }
 
 export function gradpadWebEventEditUrl(eventId: string): string {

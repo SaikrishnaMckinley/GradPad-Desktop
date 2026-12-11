@@ -10,6 +10,10 @@ import {
   EventPaymentBreakdown,
 } from "@/components/events/EventPaymentBreakdown";
 import { loadEventRegistrationStatus } from "@/lib/events/actions";
+import {
+  fetchEventRegistrationStatusClient,
+  pollEventRegistrationClient,
+} from "@/lib/events/registration-status-client";
 import { formatEventFeedLabels } from "@/lib/events/format-event-datetime";
 import { getConfirmedPaymentDisplayPricing } from "@/lib/events/event-pricing";
 import type { EventRegistrationTicketView, EventTicketHolder } from "@/lib/events/map-event-tickets";
@@ -26,6 +30,7 @@ const thinScrollClass =
 type Props = {
   open: boolean;
   event: EventDetailViewModel;
+  viewerUserId: string;
   viewerName: string;
   viewerEmail: string;
   registration: EventRegistrationTicketView | null;
@@ -36,6 +41,7 @@ type Props = {
 export function EventViewTicketModal({
   open,
   event,
+  viewerUserId,
   viewerName,
   viewerEmail,
   registration,
@@ -85,6 +91,28 @@ export function EventViewTicketModal({
     refreshInFlight.current = true;
 
     void (async () => {
+      const fast = await fetchEventRegistrationStatusClient(event.id);
+      if (fast.registration) {
+        onRegistrationUpdate(fast.registration);
+        writeRegistrationStatusCache(event.id, fast.registration, viewerUserId);
+        setLoadError(null);
+        refreshInFlight.current = false;
+        return;
+      }
+
+      const polled = await pollEventRegistrationClient(event.id, {
+        requireQr: true,
+        maxAttempts: 18,
+        intervalMs: 350,
+      });
+      if (polled) {
+        onRegistrationUpdate(polled);
+        writeRegistrationStatusCache(event.id, polled, viewerUserId);
+        setLoadError(null);
+        refreshInFlight.current = false;
+        return;
+      }
+
       const result = await loadEventRegistrationStatus(event.id);
       refreshInFlight.current = false;
       if (result.error) {
@@ -94,11 +122,11 @@ export function EventViewTicketModal({
       setLoadError(null);
       if (result.registration) {
         onRegistrationUpdate(result.registration);
-        writeRegistrationStatusCache(event.id, result.registration);
+        writeRegistrationStatusCache(event.id, result.registration, viewerUserId);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh once per open
-  }, [open, event.id, onRegistrationUpdate]);
+  }, [open, event.id, onRegistrationUpdate, viewerUserId]);
 
   const tickets: EventTicketHolder[] =
     registration?.tickets && registration.tickets.length > 0

@@ -391,6 +391,8 @@ export function EventInviteGuest({
           ticket_id: ticketId,
           ticket_quantity: 1,
           has_plus_one: plusOne,
+          frontend_base:
+            typeof window !== "undefined" ? window.location.origin : undefined,
           guest_first_name: first,
           guest_last_name: last,
           guest_email: email,

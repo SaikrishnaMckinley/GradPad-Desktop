@@ -17,6 +17,7 @@ import { applyPathToShellContext } from "@/lib/shell/shell-context-sync";
 import { readShellCache, writeShellCache } from "@/lib/shell/shell-cache";
 import type { CommunityHubPayload } from "@/lib/communities/hub-cache";
 import { resolveShellUser } from "@/lib/auth/resolve-shell-user";
+import { invalidateEventsCache, notifyEventsInvalidate } from "@/lib/events/events-cache";
 import type { ShellCommunityContext } from "@/lib/communities/shell-data";
 import { DEMO_SHELL_COMMUNITY_CONTEXT } from "@/lib/fixtures/demo-shell-context";
 import type { ShellUser } from "@/types/shell-user";
@@ -65,6 +66,7 @@ export function ShellDataProvider({ children }: { children: ReactNode }) {
     demo ? DEMO_SHELL_COMMUNITY_CONTEXT : EMPTY_COMMUNITY,
   );
   const [hydrated, setHydrated] = useState(demo);
+  const prevShellUserId = useRef<string | undefined>(undefined);
 
   const loadShell = useCallback(() => {
     fetch("/api/shell", { credentials: "include" })
@@ -102,6 +104,17 @@ export function ShellDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     loadShell();
   }, [loadShell]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const id = shellUser.id;
+    if (!id) return;
+    if (prevShellUserId.current && prevShellUserId.current !== id) {
+      invalidateEventsCache();
+      notifyEventsInvalidate();
+    }
+    prevShellUserId.current = id;
+  }, [hydrated, shellUser.id]);
 
   useEffect(() => {
     setCommunityContext((prev) => {

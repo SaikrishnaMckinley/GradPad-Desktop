@@ -231,8 +231,14 @@ export function mapEventRow(row: unknown): EventListItem | null {
     id: e.id,
     title,
     description: description || "Event details from your community.",
-    communityName: community.name?.trim() || e.community_name?.trim() || "Community",
-    communityId: community.id,
+    communityName:
+      e.community_name?.trim() ||
+      community.name?.trim() ||
+      "Community",
+    communityId:
+      community.id ??
+      (typeof e.community_id === "string" ? e.community_id.trim() : null) ??
+      (typeof record.communityId === "string" ? record.communityId.trim() : null),
     startAt,
     locationLabel: location,
     imageUrl,
