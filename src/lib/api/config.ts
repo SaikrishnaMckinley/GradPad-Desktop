@@ -13,7 +13,20 @@ function isProductionApiUrl(url: string): boolean {
 }
 
 function normalizeApiBase(url: string): string {
-  return url.replace(/\/?$/, "/");
+  let base = url.replace(/\/?$/, "/");
+  try {
+    const parsed = new URL(base);
+    const path = parsed.pathname.replace(/\/+$/, "") || "";
+    // Vercel/env typos often omit `/api/` (e.g. https://api-staging.gradpad.io/).
+    const isGradPadApiHost = /\.gradpad\.(io|com)$/i.test(parsed.hostname);
+    if (isGradPadApiHost && path !== "/api") {
+      parsed.pathname = "/api/";
+      base = `${parsed.origin}/api/`;
+    }
+  } catch {
+    /* keep base */
+  }
+  return base;
 }
 
 /**
