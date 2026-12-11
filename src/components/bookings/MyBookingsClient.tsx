@@ -118,7 +118,7 @@ export function MyBookingsClient({ communitySlug, communityName, bookings }: Pro
           <p className="text-muted-foreground">No bookings yet.</p>
           <Link
             href={`/communities/${communitySlug}/reservations`}
-            className={cn(buttonVariants({ variant: "default" }), "mt-4")}
+            className={cn(buttonVariants({ variant: "primary" }), "mt-4")}
           >
             Book a workspace
           </Link>

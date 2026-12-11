@@ -53,6 +53,7 @@ export async function createCommunityDonationRaw(payload: {
   community_id: string;
   fund_id: string;
   amount: number;
+  frontend_base?: string;
   is_recurring: boolean;
   frequency: string;
   cover_fees: boolean;
