@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import {
   approveRejectManageBookingRaw,
+  createManageWorkspaceFormRaw,
   createManageWorkspaceRaw,
   deactivateManageWorkspaceRaw,
   fetchManageBookingsRaw,
@@ -14,7 +15,12 @@ import { getSessionProfile } from "@/lib/auth/get-session-profile";
 import { resolveCommunityId } from "@/lib/communities/api-queries";
 import { canManageCommunity } from "@/lib/communities/permissions";
 import { getCommunityBySlug } from "@/lib/communities/queries";
-import { defaultWorkspaceWeek } from "@/lib/bookings/default-schedule";
+import {
+  buildAvailableDays,
+  defaultWorkspaceWeek,
+  WEEKDAY_KEYS,
+  type WeekdayKey,
+} from "@/lib/bookings/default-schedule";
 import {
   mapManageBookingList,
   mapManageWorkspace,
@@ -84,6 +90,73 @@ export async function createManageWorkspaceAction(
     closed_dates: [],
     is_active: true,
   });
+  if (!result.ok) {
+    return { error: readStagingActionError(result) ?? "Could not create workspace." };
+  }
+  revalidatePath(`/communities/${communitySlug}/admin`);
+  revalidatePath(`/communities/${communitySlug}/reservations`);
+  return { success: "Workspace created. Members can book it from Reservations." };
+}
+
+export async function createManageWorkspaceFormAction(
+  communitySlug: string,
+  formData: FormData,
+): Promise<{ success: string } | { error: string }> {
+  const gate = await assertManager(communitySlug);
+  if (gateError(gate)) return { error: gate.error };
+
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name) return { error: "Space name is required." };
+
+  const openDaysRaw = String(formData.get("open_days") ?? "");
+  const openDays = openDaysRaw
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter((d): d is WeekdayKey => WEEKDAY_KEYS.includes(d as WeekdayKey));
+  if (openDays.length === 0) {
+    return { error: "Select at least one open day." };
+  }
+
+  const openingTime = String(formData.get("opening_time") ?? "09:00").slice(0, 5);
+  const closingTime = String(formData.get("closing_time") ?? "17:00").slice(0, 5);
+  const slotDuration = Math.max(15, Number(formData.get("slot_duration_minutes") ?? 60) || 60);
+  const available_days = buildAvailableDays(openDays, openingTime, closingTime);
+
+  const image = formData.get("image");
+  const hasImage = image instanceof File && image.size > 0;
+
+  const result = hasImage
+    ? await (async () => {
+        const body = new FormData();
+        body.append("community", gate.communityId);
+        body.append("name", name);
+        body.append("description", String(formData.get("description") ?? "").trim());
+        body.append("capacity", String(Math.max(1, Number(formData.get("capacity") ?? 1) || 1)));
+        body.append(
+          "pricing_per_hour",
+          String(Number(formData.get("pricing_per_hour") ?? 0) || 0),
+        );
+        body.append("room_type", String(formData.get("room_type") ?? "other").trim() || "other");
+        body.append("slot_duration_minutes", String(slotDuration));
+        body.append("available_days", JSON.stringify(available_days));
+        body.append("closed_dates", JSON.stringify([]));
+        body.append("is_active", "true");
+        body.append("image", image);
+        return createManageWorkspaceFormRaw(gate.communityId, body);
+      })()
+    : await createManageWorkspaceRaw(gate.communityId, {
+        community: gate.communityId,
+        name,
+        description: String(formData.get("description") ?? "").trim(),
+        capacity: Math.max(1, Number(formData.get("capacity") ?? 1) || 1),
+        pricing_per_hour: Number(formData.get("pricing_per_hour") ?? 0) || 0,
+        room_type: String(formData.get("room_type") ?? "other").trim() || "other",
+        slot_duration_minutes: slotDuration,
+        available_days,
+        closed_dates: [],
+        is_active: true,
+      });
+
   if (!result.ok) {
     return { error: readStagingActionError(result) ?? "Could not create workspace." };
   }

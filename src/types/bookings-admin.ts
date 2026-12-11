@@ -5,6 +5,8 @@ export type AdminBookingStatus =
   | "completed"
   | "cancelled";
 
+import type { DaySchedule, WeekdayKey } from "@/lib/bookings/default-schedule";
+
 export type AdminManageWorkspace = {
   id: string;
   name: string;
@@ -15,6 +17,7 @@ export type AdminManageWorkspace = {
   is_active: boolean;
   pricing_per_hour: string;
   slot_duration_minutes: number;
+  available_days: Partial<Record<WeekdayKey, DaySchedule>>;
 };
 
 export type AdminManageBooking = {

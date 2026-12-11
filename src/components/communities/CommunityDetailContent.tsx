@@ -11,6 +11,7 @@ import { CommunityPostPreviewCard } from "@/components/communities/CommunityPost
 import { CommunityMark } from "@/components/layout/CommunityMark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { canBookCommunityWorkspace } from "@/lib/communities/permissions";
 import { communityAccentColor, communityInitials } from "@/lib/communities/slug";
 import { formatEventCard } from "@/lib/events/format-event-datetime";
 import type { CommunityDetail } from "@/types/community";
@@ -97,6 +98,10 @@ export function CommunityDetailContent({
   const postsSubtitle = `Latest updates from ${community.name}`;
   const canSeeContent = isMember || community.visibility === "public";
   const isPendingJoin = community.membershipStatus === "pending";
+  const canBookWorkspace = canBookCommunityWorkspace(
+    community.membershipStatus,
+    community.membershipRole,
+  );
 
 
   return (
@@ -164,7 +169,7 @@ export function CommunityDetailContent({
             />
           </div>
           <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 md:gap-3">
-            {isMember ? (
+            {canBookWorkspace ? (
               <Link
                 href={`/communities/${community.slug}/reservations`}
                 className={cn(

@@ -18,6 +18,10 @@ export function mapManageWorkspace(row: unknown): AdminManageWorkspace | null {
     is_active: r.is_active !== false,
     pricing_per_hour: String(r.pricing_per_hour ?? "0"),
     slot_duration_minutes: Number(r.slot_duration_minutes ?? 60),
+    available_days:
+      r.available_days && typeof r.available_days === "object"
+        ? (r.available_days as AdminManageWorkspace["available_days"])
+        : {},
   };
 }
 

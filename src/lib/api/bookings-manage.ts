@@ -1,6 +1,6 @@
 import "server-only";
 
-import { serverFetchJson, serverFetchPost } from "@/lib/api/server-fetch";
+import { serverFetchForm, serverFetchJson, serverFetchPost } from "@/lib/api/server-fetch";
 
 export async function fetchManageWorkspacesRaw(communityId: string) {
   return serverFetchJson<unknown>(`bookings/${communityId}/manage/workspaces/`);
@@ -8,6 +8,10 @@ export async function fetchManageWorkspacesRaw(communityId: string) {
 
 export async function createManageWorkspaceRaw(communityId: string, body: Record<string, unknown>) {
   return serverFetchPost<unknown>(`bookings/${communityId}/manage/workspaces/`, body);
+}
+
+export async function createManageWorkspaceFormRaw(communityId: string, body: FormData) {
+  return serverFetchForm<unknown>(`bookings/${communityId}/manage/workspaces/`, "POST", body);
 }
 
 export async function patchManageWorkspaceRaw(
